@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>O MODO mudou de endereço</title>
+<link rel="canonical" href="https://modo.app.br/">
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; display: grid; place-items: center; min-height: 100vh; margin: 0; background: #f6f4fb; color: #2a2340; }
+  main { max-width: 30em; padding: 0 1.2em; text-align: center; line-height: 1.5; }
+  a { color: #6b3fd6; font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>O MODO mudou de endereço</h1>
+  <p id="m">Levando você e o seu progresso para <b>modo.app.br</b>…</p>
+  <p><small>Se nada acontecer, abra <a id="ir" href="https://modo.app.br/">modo.app.br</a>.</small></p>
+</main>
+<script>
+/* Endereço antigo do MODO (german.montowski.com.br).
+   1. Desliga o service worker e o cache do app antigo, para o app instalado não ficar preso na versão velha.
+   2. Junta o progresso guardado neste navegador (chaves deutschTrilha.* e modo.*; nunca o login da nuvem).
+   3. Comprime e manda para modo.app.br/migrar.html no fragmento (#), que não sai do aparelho: o servidor não recebe. */
+(async () => {
+  const NOVO = location.hostname === '127.0.0.1' ? 'http://localhost:8770' : 'https://modo.app.br'; // 127.0.0.1: teste local
+  const PAGINAS = ['/', '/index.html', '/ingles.html', '/espanhol.html'];
+  const to = PAGINAS.includes(location.pathname) ? location.pathname : '/';
+  document.getElementById('ir').href = NOVO + to;
+  try { if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); } catch (e) { /* segue */ }
+  try { if (window.caches) for (const k of await caches.keys()) await caches.delete(k); } catch (e) { /* segue */ }
+  const d = {};
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (/^(deutschTrilha|modo)\./.test(k)) d[k] = localStorage.getItem(k);
+    }
+  } catch (e) { /* sem acesso ao armazenamento: vai sem o progresso */ }
+  if (Object.keys(d).length && window.CompressionStream) {
+    try {
+      const buf = await new Response(new Blob([JSON.stringify({ v: 1, d })]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer();
+      const u = new Uint8Array(buf); let s = '';
+      for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+      const b64 = btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      location.replace(NOVO + '/migrar.html#to=' + encodeURIComponent(to) + '&d=' + b64);
+      return;
+    } catch (e) { console.error('Falha ao preparar o progresso para o endereço novo:', e); }
+  }
+  location.replace(NOVO + to);
+})();
+</script>
+</body>
+</html>
